@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#764ba2">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Калории">
+    <title>🔥 Калории</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%25%22 y1=%220%25%22 x2=%22100%25%22 y2=%22100%25%22%3E%3Cstop offset=%220%25%22 stop-color=%22%23f093fb%22/%3E%3Cstop offset=%22100%25%22 stop-color=%22%23f5576c%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%22100%22 fill=%22url(%23g)%22/%3E%3Ctext x=%2250%25%22 y=%2258%25%22 font-size=%22280%22 text-anchor=%22middle%22%3E🔥%3C/text%3E%3C/svg%3E'>
+    <style>
+        * { box-sizing: border-box; }
+        :root {
+            --bg-card: rgba(255,255,255,0.95);
+            --text-primary: #333;
+            --text-secondary: #555;
+            --text-muted: #888;
+            --border-color: #e0e0e0;
+            --bg-soft: #f5f7fa;
+            --accent: #f5576c;
+            --accent-hover: #d94358;
+            --accent2: #f093fb;
+            --shadow: rgba(0,0,0,0.25);
+        }
+        body.dark-theme {
+            --bg-card: rgba(20,20,30,0.92);
+            --text-primary: #eee;
+            --text-secondary: #bbb;
+            --text-muted: #999;
+            --border-color: #444;
+            --bg-soft: rgba(40,40,55,0.7);
+            --accent: #ff7eb3;
+            --accent-hover: #ff5a9a;
+            --shadow: rgba(0,0,0,0.5);
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            min-height: 100vh; margin: 0; padding: 20px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            background-attachment: fixed;
+            display: flex; justify-content: center;
+            transition: background 0.8s ease;
+        }
+        body.dark-theme { background: linear-gradient(135deg, #2d1b3d 0%, #4a1a2e 100%); }
+        .app {
+            position: relative; z-index: 1;
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px var(--shadow);
+            width: 100%; max-width: 420px;
+            margin-top: 20px;
+        }
+        .theme-toggle {
+            position: absolute; top: 15px; right: 15px;
+            background: var(--bg-soft); border: none;
+            width: 40px; height: 40px; border-radius: 50%;
+            font-size: 20px; cursor: pointer;
+        }
+        h1 { margin: 0 0 15px; color: var(--text-primary); font-size: 24px; text-align: center; }
+        h2 { margin: 20px 0 10px; color: var(--text-primary); font-size: 16px; }
+        .tabs { display: flex; gap: 6px; margin-bottom: 20px; }
+        .tab {
+            flex: 1; padding: 10px; border: none; border-radius: 12px;
+            background: var(--bg-soft); color: var(--text-secondary);
+            font-size: 13px; font-weight: 600; cursor: pointer;
+            transition: 0.3s;
+        }
+        .tab.active { background: linear-gradient(135deg, #f093fb, #f5576c); color: #fff; }
+        .page { display: none; }
+        .page.active { display: block; }
+        label { display: block; font-size: 13px; color: var(--text-secondary); margin: 10px 0 5px; font-weight: 600; }
+        input, select {
+            width: 100%; padding: 12px;
+            border: 2px solid var(--border-color); border-radius: 10px;
+            font-size: 15px; background: var(--bg-card); color: var(--text-primary);
+            outline: none;
+        }
+        input:focus, select:focus { border-color: var(--accent); }
+        .row { display: flex; gap: 10px; }
+        .row > * { flex: 1; }
+        button.primary {
+            width: 100%; padding: 14px; margin-top: 15px;
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: #fff; border: none; border-radius: 12px;
+            font-size: 15px; font-weight: 700; cursor: pointer;
+            transition: 0.3s;
+        }
+        button.primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(245,87,108,0.4); }
+        .result-card {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: #fff; padding: 20px; border-radius: 16px;
+            text-align: center; margin: 15px 0;
+        }
+        .result-value { font-size: 48px; font-weight: 800; margin: 10px 0; }
+        .result-label { font-size: 14px; opacity: 0.9; }
+        .macros { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .macro { background: rgba(255,255,255,0.2); padding: 10px; border-radius: 10px; }
+        .macro-value { font-size: 20px; font-weight: 700; }
+        .macro-label { font-size: 11px; opacity: 0.85; }
+        .search-box { position: relative; }
+        .autocomplete-list {
+            position: absolute; top: 100%; left: 0; right: 0;
+            background: var(--bg-card); border: 2px solid var(--border-color);
+            border-top: none; border-radius: 0 0 10px 10px;
+            max-height: 200px; overflow-y: auto; z-index: 100;
+            display: none; box-shadow: 0 5px 15px var(--shadow);
+        }
+        .autocomplete-list.active { display: block; }
+        .autocomplete-item {
+            padding: 10px 12px; cursor: pointer;
+            border-bottom: 1px solid var(--border-color);
+            display: flex; justify-content: space-between;
+            color: var(--text-primary);
+        }
+        .autocomplete-item:last-child { border-bottom: none; }
+        .autocomplete-item:hover { background: var(--bg-soft); }
+        .autocomplete-item .kcal { color: var(--text-muted); font-size: 13px; }
+        .diary-entry {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px; background: var(--bg-soft);
+            border-radius: 10px; margin-bottom: 8px;
+        }
+        .diary-entry-name { font-weight: 600; color: var(--text-primary); }
+        .diary-entry-info { font-size: 12px; color: var(--text-muted); }
+        .diary-entry-kcal { font-weight: 700; color: var(--accent); font-size: 16px; }
+        .diary-entry-remove {
+            background: none; border: none; color: var(--text-muted);
+            font-size: 18px; cursor: pointer; padding: 0 5px;
+        }
+        .progress-bar {
+            width: 100%; height: 20px; background: var(--bg-soft);
+            border-radius: 10px; overflow: hidden; margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #f093fb, #f5576c);
+            transition: width 0.5s ease;
+        }
+        .progress-fill.over { background: linear-gradient(90deg, #ff6b6b, #ee5a6f); }
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .stat {
+            background: var(--bg-soft); padding: 12px; border-radius: 10px; text-align: center;
+        }
+        .stat-value { font-size: 22px; font-weight: 700; color: var(--text-primary); }
+        .stat-label { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+        .empty { text-align: center; color: var(--text-muted); padding: 30px 0; font-size: 14px; }
+        .share-btn {
+            width: 100%; padding: 12px; margin-top: 15px;
+            background: linear-gradient(135deg, #43e97b, #38f9d7);
+            color: #333; border: none; border-radius: 12px;
+            font-size: 14px; font-weight: 700; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <button class="theme-toggle" onclick="toggleTheme()">🌙</button>
+    <h1>🔥 Калории</h1>
+
+    <div class="tabs">
+        <button class="tab active" data-page="profile">Профиль</button>
+        <button class="tab" data-page="diary">Дневник</button>
+        <button class="tab" data-page="history">История</button>
+    </div>
+
+    <!-- ПРОФИЛЬ -->
+    <div class="page active" id="page-profile">
+        <h2>👤 Ваши данные</h2>
+        <div class="row">
+            <div>
+                <label>Пол</label>
+                <select id="gender">
+                    <option value="male">Мужской</option>
+                    <option value="female">Женский</option>
+                </select>
+            </div>
+            <div>
+                <label>Возраст</label>
+                <input type="number" id="age" placeholder="25" min="10" max="100">
+            </div>
+        </div>
+        <div class="row">
+            <div>
+                <label>Рост, см</label>
+                <input type="number" id="height" placeholder="175" min="100" max="250">
+            </div>
+            <div>
+                <label>Вес, кг</label>
+                <input type="number" id="weight" placeholder="70" min="30" max="200">
+            </div>
+        </div>
+        <label>Активность</label>
+        <select id="activity">
+            <option value="1.2">Минимальная (сидячий образ)</option>
+            <option value="1.375">Низкая (1-3 тренировки/нед)</option>
+            <option value="1.55" selected>Средняя (3-5 тренировок/нед)</option>
+            <option value="1.725">Высокая (6-7 тренировок/нед)</option>
+            <option value="1.9">Очень высокая (спорт + физ. работа)</option>
+        </select>
+        <label>Цель</label>
+        <select id="goal">
+            <option value="-500">Похудеть (-500 ккал)</option>
+            <option value="0" selected>Поддержать вес</option>
+            <option value="300">Набрать (+300 ккал)</option>
+        </select>
+        <button class="primary" onclick="calculate()">Рассчитать норму</button>
+
+        <div id="resultBlock" style="display:none;">
+            <div class="result-card">
+                <div class="result-label">Ваша суточная норма</div>
+                <div class="result-value"><span id="normKcal">0</span> ккал</div>
+                <div class="macros">
+                    <div class="macro"><div class="macro-value" id="macroP">0г</div><div class="macro-label">Белки</div></div>
+                    <div class="macro"><div class="macro-value" id="macroF">0г</div><div class="macro-label">Жиры</div></div>
+                    <div class="macro"><div class="macro-value" id="macroC">0г</div><div class="macro-label">Углеводы</div></div>
+                </div>
+            </div>
+            <p style="font-size:12px;color:var(--text-muted);text-align:center;">
+                Сохранено. Перейдите в «Дневник» для учёта еды.
+            </p>
+        </div>
+    </div>
+
+    <!-- ДНЕВНИК -->
+    <div class="page" id="page-diary">
+        <div class="result-card" id="diarySummary">
+            <div class="result-label">Съедено сегодня</div>
+            <div class="result-value"><span id="eatenKcal">0</span> / <span id="normKcal2">0</span></div>
+            <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+            <div class="stats">
+                <div class="stat"><div class="stat-value" id="leftKcal">0</div><div class="stat-label">Осталось</div></div>
+                <div class="stat"><div class="stat-value" id="mealsCount">0</div><div class="stat-label">Приёмов пищи</div></div>
+            </div>
+        </div>
+
+        <h2>➕ Добавить продукт</h2>
+        <div class="search-box">
+            <input type="text" id="productSearch" placeholder="Начните вводить (напр., яблоко)">
+            <div id="autocompleteList" class="autocomplete-list"></div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+            <div>
+                <label>Вес, г</label>
+                <input type="number" id="productWeight" placeholder="100" min="1" max="5000">
+            </div>
+            <div style="display:flex;align-items:flex-end;">
+                <button class="primary" onclick="addProduct()" style="margin-top:0;">Добавить</button>
+            </div>
+        </div>
+
+        <h2>📋 Сегодня</h2>
+        <div id="diaryList"></div>
+
+        <button class="share-btn" onclick="shareDay()">📤 Поделиться днём</button>
+    </div>
+
+    <!-- ИСТОРИЯ -->
+    <div class="page" id="page-history">
+        <h2>📅 История по дням</h2>
+        <div id="historyList"></div>
+    </div>
+</div>
+
+<script>
+    // ===== БАЗА ПРОДУКТОВ (ккал на 100г, Б/Ж/У) =====
+    const PRODUCTS = [
+        {n:'Яблоко',k:52,p:0.3,f:0.2,c:14},{n:'Банан',k:89,p:1.1,f:0.3,c:23},
+        {n:'Апельсин',k:47,p:0.9,f:0.2,c:12},{n:'Груша',k:57,p:0.4,f:0.1,c:15},
+        {n:'Виноград',k:69,p:0.7,f:0.2,c:18},{n:'Клубника',k:32,p:0.7,f:0.3,c:8},
+        {n:'Малина',k:52,p:1.2,f:0.7,c:12},{n:'Арбуз',k:30,p:0.6,f:0.2,c:8},
+        {n:'Дыня',k:34,p:0.6,f:0.1,c:8},{n:'Ананас',k:50,p:0.5,f:0.1,c:13},
+        {n:'Манго',k:60,p:0.8,f:0.4,c:15},{n:'Киви',k:61,p:1.1,f:0.5,c:15},
+        {n:'Лимон',k:29,p:0.9,f:0.3,c:9},{n:'Авокадо',k:160,p:2,f:15,c:9},
+        {n:'Помидор',k:18,p:0.9,f:0.2,c:4},{n:'Огурец',k:15,p:0.7,f:0.1,c:4},
+        {n:'Морковь',k:41,p:0.9,f:0.2,c:10},{n:'Картофель',k:77,p:2,f:0.1,c:17},
+        {n:'Лук',k:40,p:1.1,f:0.1,c:9},{n:'Чеснок',k:149,p:6.4,f:0.5,c:33},
+        {n:'Капуста белокочанная',k:25,p:1.3,f:0.1,c:6},{n:'Свёкла',k:43,p:1.6,f:0.2,c:10},
+        {n:'Тыква',k:26,p:1,f:0.1,c:7},{n:'Брокколи',k:34,p:2.8,f:0.4,c:7},
+        {n:'Цветная капуста',k:25,p:1.9,f:0.3,c:5},{n:'Перец болгарский',k:31,p:1,f:0.3,c:6},
+        {n:'Кабачок',k:24,p:0.6,f:0.3,c:5},{n:'Баклажан',k:25,p:1,f:0.2,c:6},
+        {n:'Куриная грудка',k:165,p:31,f:3.6,c:0},{n:'Куриное бедро',k:209,p:26,f:11,c:0},
+        {n:'Говядина',k:250,p:26,f:15,c:0},{n:'Свинина',k:242,p:27,f:14,c:0},
+        {n:'Индейка',k:189,p:29,f:7,c:0},{n:'Телятина',k:191,p:24,f:10,c:0},
+        {n:'Баранина',k:294,p:25,f:21,c:0},{n:'Кролик',k:173,p:21,f:10,c:0},
+        {n:'Лосось',k:208,p:20,f:13,c:0},{n:'Тунец',k:132,p:28,f:1,c:0},
+        {n:'Треска',k:82,p:18,f:0.7,c:0},{n:'Сёмга',k:219,p:22,f:13,c:0},
+        {n:'Скумбрия',k:262,p:23,f:18,c:0},{n:'Сельдь',k:217,p:19,f:15,c:0},
+        {n:'Креветки',k:99,p:24,f:0.3,c:0},{n:'Кальмар',k:100,p:18,f:2.2,c:2},
+        {n:'Яйцо куриное',k:155,p:13,f:11,c:1},{n:'Яйцо перепелиное',k:158,p:13,f:11,c:0.4},
+        {n:'Молоко 2.5%',k:52,p:2.8,f:2.5,c:4.7},{n:'Молоко 3.2%',k:59,p:2.9,f:3.2,c:4.7},
+        {n:'Кефир 1%',k:40,p:3,f:1,c:4},{n:'Кефир 3.2%',k:56,p:2.9,f:3.2,c:4.1},
+        {n:'Йогурт натуральный',k:60,p:4,f:2.5,c:5},{n:'Творог 5%',k:121,p:17,f:5,c:2},
+        {n:'Творог 9%',k:159,p:14,f:9,c:2},{n:'Творог обезжиренный',k:71,p:18,f:0.6,c:3},
+        {n:'Сыр Российский',k:363,p:24,f:29,c:0},{n:'Сыр Моцарелла',k:280,p:22,f:22,c:2},
+        {n:'Сыр Пармезан',k:431,p:38,f:29,c:4},{n:'Сыр Фета',k:264,p:14,f:21,c:4},
+        {n:'Масло сливочное',k:717,p:0.9,f:81,c:0.1},{n:'Масло подсолнечное',k:884,p:0,f:100,c:0},
+        {n:'Масло оливковое',k:884,p:0,f:100,c:0},{n:'Майонез',k:680,p:1,f:67,c:3},
+        {n:'Сметана 20%',k:206,p:2.8,f:20,c:3},{n:'Сливки 20%',k:200,p:2.8,f:20,c:4},
+        {n:'Хлеб белый',k:265,p:7,f:3,c:50},{n:'Хлеб чёрный',k:259,p:9,f:3,c:48},
+        {n:'Батон',k:264,p:7.5,f:3,c:53},{n:'Хлебцы цельнозерновые',k:310,p:11,f:2,c:60},
+        {n:'Рис белый',k:130,p:2.7,f:0.3,c:28},{n:'Рис бурый',k:123,p:2.7,f:1,c:26},
+        {n:'Гречка',k:132,p:4.5,f:1.6,c:25},{n:'Овсянка',k:88,p:3,f:1.7,c:15},
+        {n:'Пшеничная каша',k:90,p:3,f:0.4,c:18},{n:'Макароны',k:157,p:5,f:1,c:30},
+        {n:'Спагетти',k:158,p:5.5,f:1,c:31},{n:'Картофельное пюре',k:80,p:2,f:1,c:16},
+        {n:'Сахар',k:387,p:0,f:0,c:100},{n:'Мёд',k:304,p:0.3,f:0,c:82},
+        {n:'Варенье',k:270,p:0.3,f:0,c:70},{n:'Шоколад молочный',k:535,p:7,f:32,c:54},
+        {n:'Шоколад тёмный',k:546,p:6,f:31,c:59},{n:'Печенье овсяное',k:450,p:6,f:18,c:65},
+        {n:'Торт Наполеон',k:390,p:5,f:22,c:42},{n:'Мороженое пломбир',k:232,p:3,f:15,c:22},
+        {n:'Кола',k:42,p:0,f:0,c:11},{n:'Сок яблочный',k:46,p:0.1,f:0,c:11},
+        {n:'Сок апельсиновый',k:45,p:0.7,f:0.2,c:10},{n:'Чай без сахара',k:0,p:0,f:0,c:0},
+        {n:'Кофе без сахара',k:2,p:0.1,f:0,c:0},{n:'Капучино',k:50,p:3,f:2,c:5},
+        {n:'Латте',k:60,p:3,f:3,c:5},{n:'Пиво светлое',k:42,p:0.5,f:0,c:4},
+        {n:'Вино сухое',k:80,p:0.1,f:0,c:2},{n:'Водка',k:235,p:0,f:0,c:0},
+        {n:'Орехи грецкие',k:654,p:15,f:65,c:14},{n:'Миндаль',k:579,p:21,f:50,c:22},
+        {n:'Кешью',k:553,p:18,f:44,c:30},{n:'Фундук',k:628,p:15,f:61,c:17},
+        {n:'Арахис',k:567,p:26,f:49,c:16},{n:'Семечки подсолнечные',k:584,p:21,f:53,c:21},
+        {n:'Изюм',k:299,p:3,f:0.5,c:79},{n:'Курага',k:241,p:5,f:0.5,c:63},
+        {n:'Чернослив',k:231,p:2,f:0.4,c:64},{n:'Финики',k:282,p:2.5,f:0.5,c:75},
+        {n:'Пицца Маргарита',k:266,p:11,f:10,c:33},{n:'Бургер',k:295,p:17,f:14,c:24},
+        {n:'Шаурма',k:210,p:12,f:10,c:18},{n:'Суши ролл',k:150,p:6,f:4,c:22},
+        {n:'Борщ',k:49,p:2,f:2,c:5},{n:'Солянка',k:70,p:5,f:4,c:3},
+        {n:'Оливье',k:198,p:5,f:16,c:8},{n:'Пельмени',k:275,p:12,f:14,c:29},
+        {n:'Вареники с картошкой',k:148,p:4,f:4,c:24},{n:'Блины',k:233,p:6,f:12,c:26},
+        {n:'Сырники',k:183,p:18,f:4,c:18},{n:'Котлета куриная',k:170,p:14,f:10,c:5},
+        {n:'Сосиска',k:260,p:12,f:22,c:2},{n:'Колбаса варёная',k:260,p:12,f:22,c:2},
+        {n:'Ветчина',k:145,p:22,f:6,c:0},{n:'Сало',k:797,p:2,f:89,c:0}
+    ];
+
+    // ===== ДАННЫЕ =====
+    let profile = JSON.parse(localStorage.getItem('cal_profile')) || null;
+    let diary = JSON.parse(localStorage.getItem('cal_diary')) || {};
+    let selectedProduct = null;
+
+    // ===== ТЕМА =====
+    function initTheme() {
+        if (localStorage.getItem('cal_theme') === 'dark') {
+            document.body.classList.add('dark-theme');
+            document.querySelector('.theme-toggle').textContent = '☀️';
+        }
+    }
+    function toggleTheme() {
+        document.body.classList.toggle('dark-theme');
+        const isDark = document.body.classList.contains('dark-theme');
+        localStorage.setItem('cal_theme', isDark ? 'dark' : 'light');
+        document.querySelector('.theme-toggle').textContent = isDark ? '☀️' : '🌙';
+    }
+
+    // ===== ВКЛАДКИ =====
+    document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            tab.classList.add('active');
+            document.getElementById('page-' + tab.dataset.page).classList.add('active');
+            if (tab.dataset.page === 'diary') renderDiary();
+            if (tab.dataset.page === 'history') renderHistory();
+        });
+    });
+
+    // ===== РАСЧЁТ НОРМЫ =====
+    function calculate() {
+        const gender = document.getElementById('gender').value;
+        const age = parseInt(document.getElementById('age').value);
+        const height = parseInt(document.getElementById('height').value);
+        const weight = parseInt(document.getElementById('weight').value);
+        const activity = parseFloat(document.getElementById('activity').value);
+        const goal = parseInt(document.getElementById('goal').value);
+
+        if (!age || !height || !weight) {
+            alert('Заполните все поля');
+            return;
+        }
+
+        // Формула Миффлина-Сан Жеора
+        let bmr = 10 * weight + 6.25 * height - 5 * age;
+        bmr += (gender === 'male') ? 5 : -161;
+
+        const tdee = Math.round(bmr * activity);
+        const norm = tdee + goal;
+
+        // Макросы: 30% белки, 25% жиры, 45% углеводы
+        const protein = Math.round((norm * 0.30) / 4);
+        const fat = Math.round((norm * 0.25) / 9);
+        const carbs = Math.round((norm * 0.45) / 4);
+
+        profile = { gender, age, height, weight, activity, goal, norm, protein, fat, carbs, tdee };
+        localStorage.setItem('cal_profile', JSON.stringify(profile));
+
+        document.getElementById('normKcal').textContent = norm;
+        document.getElementById('macroP').textContent = protein + 'г';
+        document.getElementById('macroF').textContent = fat + 'г';
+        document.getElementById('macroC').textContent = carbs + 'г';
+        document.getElementById('resultBlock').style.display = 'block';
+    }
+
+    // ===== АВТОПОДСТАНОВКА =====
+    const searchInput = document.getElementById('productSearch');
+    const autocompleteList = document.getElementById('autocompleteList');
+
+    searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        if (q.length < 2) { autocompleteList.classList.remove('active'); selectedProduct = null; return; }
+        const matches = PRODUCTS.filter(p => p.n.toLowerCase().includes(q)).slice(0, 8);
+        if (matches.length === 0) { autocompleteList.classList.remove('active'); selectedProduct = null; return; }
+        autocompleteList.innerHTML = matches.map(p => `
+            <div class="autocomplete-item" data-name="${p.n}" data-k="${p.k}" data-p="${p.p}" data-f="${p.f}" data-c="${p.c}">
+                <span>${p.n}</span>
+                <span class="kcal">${p.k} ккал</span>
+            </div>
+        `).join('');
+        autocompleteList.classList.add('active');
+        autocompleteList.querySelectorAll('.autocomplete-item').forEach(item => {
+            item.addEventListener('click', () => {
+                selectedProduct = {
+                    n: item.dataset.name, k: +item.dataset.k,
+                    p: +item.dataset.p, f: +item.dataset.f, c: +item.dataset.c
+                };
+                searchInput.value = selectedProduct.n;
+                autocompleteList.classList.remove('active');
+            });
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.search-box')) autocompleteList.classList.remove('active');
+    });
+
+    // ===== ДОБАВИТЬ ПРОДУКТ =====
+    function addProduct() {
+        if (!selectedProduct) { alert('Выберите продукт из списка'); return; }
+        const weight = parseInt(document.getElementById('productWeight').value);
+        if (!weight || weight < 1) { alert('Введите вес в граммах'); return; }
+        if (!profile) { alert('Сначала заполните профиль'); return; }
+
+        const today = new Date().toISOString().split('T')[0];
+        if (!diary[today]) diary[today] = [];
+
+        const kcal = Math.round(selectedProduct.k * weight / 100);
+        const p = +(selectedProduct.p * weight / 100).toFixed(1);
+        const f = +(selectedProduct.f * weight / 100).toFixed(1);
+        const c = +(selectedProduct.c * weight / 100).toFixed(1);
+
+        diary[today].push({
+            id: Date.now(),
+            name: selectedProduct.n,
+            weight, kcal, p, f, c,
+            time: new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'})
+        });
+
+        localStorage.setItem('cal_diary', JSON.stringify(diary));
+        searchInput.value = '';
+        document.getElementById('productWeight').value = '';
+        selectedProduct = null;
+        renderDiary();
+    }
+
+    function removeEntry(id) {
+        const today = new Date().toISOString().split('T')[0];
+        diary[today] = (diary[today] || []).filter(e => e.id !== id);
+        localStorage.setItem('cal_diary', JSON.stringify(diary));
+        renderDiary();
+    }
+
+    // ===== РЕНДЕР ДНЕВНИКА =====
+    function renderDiary() {
+        const today = new Date().toISOString().split('T')[0];
+        const entries = diary[today] || [];
+        const norm = profile ? profile.norm : 2000;
+
+        let totalKcal = 0, totalP = 0, totalF = 0, totalC = 0;
+        entries.forEach(e => { totalKcal += e.kcal; totalP += e.p; totalF += e.f; totalC += e.c; });
+
+        document.getElementById('eatenKcal').textContent = totalKcal;
+        document.getElementById('normKcal2').textContent = norm;
+        document.getElementById('leftKcal').textContent = Math.max(0, norm - totalKcal);
+        document.getElementById('mealsCount').textContent = entries.length;
+
+        const pct = Math.min(100, (totalKcal / norm) * 100);
+        const fill = document.getElementById('progressFill');
+        fill.style.width = pct + '%';
+        fill.classList.toggle('over', totalKcal > norm);
+
+        const list = document.getElementById('diaryList');
+        if (entries.length === 0) {
+            list.innerHTML = '<div class="empty">🍽 Сегодня пока ничего не добавлено</div>';
+            return;
+        }
+        list.innerHTML = entries.map(e => `
+            <div class="diary-entry">
+                <div style="flex:1;">
+                    <div class="diary-entry-name">${e.name}</div>
+                    <div class="diary-entry-info">${e.weight}г · Б:${e.p} Ж:${e.f} У:${e.c} · ${e.time}</div>
+                </div>
+                <div class="diary-entry-kcal">${e.kcal}</div>
+                <button class="diary-entry-remove" onclick="removeEntry(${e.id})">✕</button>
+            </div>
+        `).join('');
+    }
+
+    // ===== ИСТОРИЯ =====
+    function renderHistory() {
+        const list = document.getElementById('historyList');
+        const dates = Object.keys(diary).filter(d => diary[d].length > 0).sort().reverse();
+
+        if (dates.length === 0) {
+            list.innerHTML = '<div class="empty">📅 История пуста</div>';
+            return;
+        }
+
+        list.innerHTML = dates.slice(0, 30).map(date => {
+            const entries = diary[date];
+            const total = entries.reduce((s, e) => s + e.kcal, 0);
+            const norm = profile ? profile.norm : 2000;
+            const over = total > norm;
+            const d = new Date(date);
+            const label = d.toLocaleDateString('ru-RU', {day:'numeric',month:'short',weekday:'short'});
+            return `
+                <div class="diary-entry">
+                    <div>
+                        <div class="diary-entry-name">${label}</div>
+                        <div class="diary-entry-info">${entries.length} приёмов пищи</div>
+                    </div>
+                    <div class="diary-entry-kcal" style="color:${over?'var(--accent)':'var(--text-primary)'};">${total} ккал</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // ===== ПОДЕЛИТЬСЯ =====
+    function shareDay() {
+        const today = new Date().toISOString().split('T')[0];
+        const entries = diary[today] || [];
+        if (entries.length === 0) { alert('Сначала добавьте продукты'); return; }
+        const total = entries.reduce((s, e) => s + e.kcal, 0);
+        const norm = profile ? profile.norm : 2000;
+
+        const text = `🔥 Мой рацион за ${new Date().toLocaleDateString('ru-RU')}\n\n` +
+            entries.map(e => `• ${e.name} ${e.weight}г — ${e.kcal} ккал`).join('\n') +
+            `\n\n📊 Итого: ${total} ккал из ${norm}\n` +
+            (total > norm ? '⚠️ Превышение на ' + (total-norm) + ' ккал' : '✅ Осталось ' + (norm-total) + ' ккал');
+
+        if (navigator.share) {
+            navigator.share({title:'Мой рацион', text}).catch(()=>{});
+        } else {
+            navigator.clipboard.writeText(text).then(() => alert('✅ Скопировано!'));
+        }
+    }
+
+    // ===== ЗАГРУЗКА ПРОФИЛЯ =====
+    function loadProfile() {
+        if (!profile) return;
+        document.getElementById('gender').value = profile.gender;
+        document.getElementById('age').value = profile.age;
+        document.getElementById('height').value = profile.height;
+        document.getElementById('weight').value = profile.weight;
+        document.getElementById('activity').value = profile.activity;
+        document.getElementById('goal').value = profile.goal;
+        document.getElementById('normKcal').textContent = profile.norm;
+        document.getElementById('macroP').textContent = profile.protein + 'г';
+        document.getElementById('macroF').textContent = profile.fat + 'г';
+        document.getElementById('macroC').textContent = profile.carbs + 'г';
+        document.getElementById('resultBlock').style.display = 'block';
+    }
+
+    initTheme();
+    loadProfile();
+    renderDiary();
+</script>
+</body>
+</html>
