@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#f5576c">
 <title>🔥 Калории</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="manifest" href="/manifest.json">
 <style>
 * { box-sizing: border-box; }
@@ -586,12 +587,13 @@ function shareDay() {
         entries.map(e => '• ' + e.name + ' ' + e.weight + 'г — ' + e.kcal + ' ккал').join('\n') +
         '\n\n📊 Итого: ' + total + ' ккал из ' + norm + '\n' +
         (total > norm ? '⚠️ Превышение на ' + (total-norm) + ' ккал' : '✅ Осталось ' + (norm-total) + ' ккал');
-    if (navigator.share) {
+       if (tg && tg.shareURL) {
+        tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(window.location.href) + '&text=' + encodeURIComponent(text));
+    } else if (navigator.share) {
         navigator.share({title:'Мой рацион', text}).catch(()=>{});
     } else {
         navigator.clipboard.writeText(text).then(() => alert('✅ Скопировано!'));
     }
-}
 
 function getWaterNorm() {
     if (profile && profile.weight) return Math.round(profile.weight * 30);
@@ -709,12 +711,13 @@ function shareWater() {
     const text = '💧 Мой водный баланс за ' + new Date().toLocaleDateString('ru-RU') + '\n\n' +
         entries.map(e => '• ' + e.ml + ' мл в ' + e.time).join('\n') +
         '\n\n📊 Итого: ' + total + ' мл из ' + norm + ' мл (' + Math.round(total/norm*100) + '%)';
-    if (navigator.share) {
+        if (tg && tg.shareURL) {
+        tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(window.location.href) + '&text=' + encodeURIComponent(text));
+    } else if (navigator.share) {
         navigator.share({title:'Водный баланс', text}).catch(()=>{});
     } else {
         navigator.clipboard.writeText(text).then(() => alert('✅ Скопировано!'));
     }
-}
     // ===== ВЕС =====
     function addWeight() {
         const w = parseFloat(document.getElementById('weightInput').value);
@@ -954,7 +957,22 @@ function loadProfile() {
     document.getElementById('macroC').textContent = profile.carbs + 'г';
     document.getElementById('resultBlock').style.display = 'block';
 }
-
+    // ===== TELEGRAM WEBAPP =====
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+        tg.ready();
+        tg.expand();
+        // Адаптируем цвета под тему Telegram
+        const isDark = tg.colorScheme === 'dark';
+        if (isDark && !document.body.classList.contains('dark-theme')) {
+            document.body.classList.add('dark-theme');
+            document.querySelector('.theme-toggle').textContent = '☀️';
+            localStorage.setItem('cal_theme', 'dark');
+        }
+        // Красим хедер Telegram под наш цвет
+        tg.setHeaderColor(isDark ? '#2d1b3d' : '#f093fb');
+        tg.setBackgroundColor(isDark ? '#1a1a2e' : '#f093fb');
+    }
 initTheme();
 loadProfile();
 renderDiary();
