@@ -1,7 +1,7 @@
 {
   "name": "Калории",
   "short_name": "Калории",
-  "description": "Калькулятор калорий и дневник питания",
+  "description": "Калькулятор калорий, дневник питания и трекер воды",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
