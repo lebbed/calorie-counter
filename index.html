@@ -148,6 +148,17 @@
         .stat-value { font-size: 22px; font-weight: 700; color: var(--text-primary); }
         .stat-label { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
         .empty { text-align: center; color: var(--text-muted); padding: 30px 0; font-size: 14px; }
+                .water-entry {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 12px; background: var(--bg-soft);
+            border-radius: 10px; margin-bottom: 6px;
+        }
+        .water-entry-time { font-size: 12px; color: var(--text-muted); }
+        .water-entry-amount { font-weight: 700; color: #4facfe; font-size: 15px; }
+        .water-entry-remove {
+            background: none; border: none; color: var(--text-muted);
+            font-size: 16px; cursor: pointer; padding: 0 5px;
+        }
         .share-btn {
             width: 100%; padding: 12px; margin-top: 15px;
             background: linear-gradient(135deg, #43e97b, #38f9d7);
@@ -161,9 +172,10 @@
     <button class="theme-toggle" onclick="toggleTheme()">🌙</button>
     <h1>🔥 Калории</h1>
 
-    <div class="tabs">
+        <div class="tabs">
         <button class="tab active" data-page="profile">Профиль</button>
         <button class="tab" data-page="diary">Дневник</button>
+        <button class="tab" data-page="water">Вода</button>
         <button class="tab" data-page="history">История</button>
     </div>
 
@@ -334,6 +346,7 @@
     let profile = JSON.parse(localStorage.getItem('cal_profile')) || null;
     let diary = JSON.parse(localStorage.getItem('cal_diary')) || {};
     let selectedProduct = null;
+        let waterLog = JSON.parse(localStorage.getItem('cal_water')) || {};
 
     // ===== ТЕМА =====
     function initTheme() {
@@ -357,6 +370,7 @@
             tab.classList.add('active');
             document.getElementById('page-' + tab.dataset.page).classList.add('active');
             if (tab.dataset.page === 'diary') renderDiary();
+            if (tab.dataset.page === 'water') renderWater();
             if (tab.dataset.page === 'history') renderHistory();
         });
     });
@@ -389,6 +403,7 @@
 
         profile = { gender, age, height, weight, activity, goal, norm, protein, fat, carbs, tdee };
         localStorage.setItem('cal_profile', JSON.stringify(profile));
+        document.getElementById('waterNorm').textContent = getWaterNorm();
 
         document.getElementById('normKcal').textContent = norm;
         document.getElementById('macroP').textContent = protein + 'г';
@@ -500,7 +515,121 @@
             </div>
         `).join('');
     }
+        // ===== ВОДА =====
+    function getWaterNorm() {
+        if (profile && profile.weight) return Math.round(profile.weight * 30);
+        return 2000;
+    }
 
+    function getTodayWater() {
+        const today = new Date().toISOString().split('T')[0];
+        return waterLog[today] || [];
+    }
+
+    function addWater(ml) {
+        const today = new Date().toISOString().split('T')[0];
+        if (!waterLog[today]) waterLog[today] = [];
+        waterLog[today].push({
+            id: Date.now(),
+            ml: ml,
+            time: new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})
+        });
+        localStorage.setItem('cal_water', JSON.stringify(waterLog));
+        renderWater();
+    }
+
+    function addCustomWater() {
+        const ml = parseInt(document.getElementById('customWater').value);
+        if (!ml || ml < 1) { alert('Введите объём в мл'); return; }
+        addWater(ml);
+        document.getElementById('customWater').value = '';
+    }
+
+    function removeWater(id) {
+        const today = new Date().toISOString().split('T')[0];
+        waterLog[today] = (waterLog[today] || []).filter(e => e.id !== id);
+        localStorage.setItem('cal_water', JSON.stringify(waterLog));
+        renderWater();
+    }
+
+    function renderWater() {
+        const entries = getTodayWater();
+        const norm = getWaterNorm();
+        const total = entries.reduce((s, e) => s + e.ml, 0);
+        const pct = Math.min(100, (total / norm) * 100);
+        const glasses = Math.floor(total / 250);
+
+        document.getElementById('waterDrank').textContent = total;
+        document.getElementById('waterNorm').textContent = norm;
+        document.getElementById('waterPct').textContent = Math.round(pct);
+        document.getElementById('waterGlasses').textContent = glasses;
+        document.getElementById('waterLeft').textContent = Math.max(0, norm - total);
+        document.getElementById('waterFill').style.height = pct + '%';
+
+        const list = document.getElementById('waterList');
+        if (entries.length === 0) {
+            list.innerHTML = '<div class="empty">💧 Сегодня ещё не пили воду</div>';
+            return;
+        }
+        list.innerHTML = entries.slice().reverse().map(e => `
+            <div class="water-entry">
+                <div>
+                    <div class="water-entry-amount">${e.ml} мл</div>
+                    <div class="water-entry-time">${e.time}</div>
+                </div>
+                <button class="water-entry-remove" onclick="removeWater(${e.id})">✕</button>
+            </div>
+        `).join('');
+    }
+
+    function shareWater() {
+        const entries = getTodayWater();
+        if (entries.length === 0) { alert('Сначала добавьте воду'); return; }
+        const total = entries.reduce((s, e) => s + e.ml, 0);
+        const norm = getWaterNorm();
+        const text = `💧 Мой водный баланс за ${new Date().toLocaleDateString('ru-RU')}\n\n` +
+            entries.map(e => `• ${e.ml} мл в ${e.time}`).join('\n') +
+            `\n\n📊 Итого: ${total} мл из ${norm} мл (${Math.round(total/norm*100)}%)`;
+        if (navigator.share) {
+            navigator.share({title:'Водный баланс', text}).catch(()=>{});
+        } else {
+            navigator.clipboard.writeText(text).then(() => alert('✅ Скопировано!'));
+        }
+    }
+    <!-- ВОДА -->
+    <div class="page" id="page-water">
+        <div class="result-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+            <div class="result-label">💧 Выпито сегодня</div>
+            <div class="result-value"><span id="waterDrank">0</span> / <span id="waterNorm">2000</span> мл</div>
+            <div style="margin: 20px auto; width: 140px; height: 200px; position: relative; border: 4px solid #fff; border-top: none; border-radius: 0 0 20px 20px; overflow: hidden; background: rgba(255,255,255,0.2);">
+                <div id="waterFill" style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(180deg, #4facfe, #00f2fe); transition: height 0.6s ease; height: 0%;"></div>
+                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 28px; font-weight: 800; text-shadow: 0 2px 8px rgba(0,0,0,0.3);"><span id="waterPct">0</span>%</div>
+            </div>
+            <div class="stats">
+                <div class="stat" style="background: rgba(255,255,255,0.25); color: #fff;"><div class="stat-value" id="waterGlasses">0</div><div class="stat-label" style="color: rgba(255,255,255,0.9);">Стаканов</div></div>
+                <div class="stat" style="background: rgba(255,255,255,0.25); color: #fff;"><div class="stat-value" id="waterLeft">2000</div><div class="stat-label" style="color: rgba(255,255,255,0.9);">Осталось мл</div></div>
+            </div>
+        </div>
+
+        <h2>⚡ Быстрое добавление</h2>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button class="primary" onclick="addWater(200)" style="margin-top:0;">🥛 200 мл</button>
+            <button class="primary" onclick="addWater(250)" style="margin-top:0;">☕ 250 мл</button>
+            <button class="primary" onclick="addWater(330)" style="margin-top:0;">🥤 330 мл</button>
+            <button class="primary" onclick="addWater(500)" style="margin-top:0;">🍶 500 мл</button>
+        </div>
+
+        <h2>🎯 Свой объём</h2>
+        <div class="row">
+            <input type="number" id="customWater" placeholder="мл" min="1" max="2000">
+            <button class="primary" onclick="addCustomWater()" style="margin-top:0; flex: 0 0 auto; padding: 12px 20px;">+</button>
+        </div>
+
+        <h2>📋 Сегодня</h2>
+        <div id="waterList"></div>
+
+        <button class="share-btn" onclick="shareWater()" style="background: linear-gradient(135deg, #4facfe, #00f2fe);">📤 Поделиться</button>
+    </div>
     // ===== ИСТОРИЯ =====
     function renderHistory() {
         const list = document.getElementById('historyList');
@@ -569,6 +698,7 @@
     initTheme();
     loadProfile();
     renderDiary();
+    renderWater();
 </script>
 </body>
 </html>
