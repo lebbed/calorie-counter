@@ -122,6 +122,24 @@ button.primary {
 .diary-entry-info, .water-entry-time { font-size: 12px; color: var(--text-muted); }
 .diary-entry-kcal { font-weight: 700; color: var(--accent); font-size: 16px; }
 .water-entry-amount { color: #4facfe; font-size: 15px; }
+            .weight-entry {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 12px; background: var(--bg-soft);
+            border-radius: 10px; margin-bottom: 6px;
+        }
+        .weight-entry-value { font-weight: 700; color: #667eea; font-size: 15px; }
+        .weight-entry-date { font-size: 12px; color: var(--text-muted); }
+        .weight-entry-remove {
+            background: none; border: none; color: var(--text-muted);
+            font-size: 16px; cursor: pointer; padding: 0 5px;
+        }
+        .weight-chart-svg { width: 100%; height: 200px; }
+        .weight-chart-line { fill: none; stroke: #667eea; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+        .weight-chart-area { fill: url(#weightGrad); opacity: 0.3; }
+        .weight-chart-dot { fill: #667eea; stroke: #fff; stroke-width: 2; }
+        .weight-chart-dot-current { fill: #f5576c; stroke: #fff; stroke-width: 2.5; r: 5; }
+        .weight-chart-label { font-size: 10px; fill: var(--text-muted); text-anchor: middle; }
+        .weight-chart-ylabel { font-size: 10px; fill: var(--text-muted); text-anchor: end; }
 .diary-entry-remove, .water-entry-remove {
     background: none; border: none; color: var(--text-muted);
     font-size: 18px; cursor: pointer; padding: 0 5px;
@@ -160,6 +178,7 @@ button.primary {
         <button class="tab active" data-page="profile">Профиль</button>
         <button class="tab" data-page="diary">Дневник</button>
         <button class="tab" data-page="water">Вода</button>
+        <button class="tab" data-page="weight">Вес</button>
         <button class="tab" data-page="history">История</button>
     </div>
 
@@ -277,7 +296,40 @@ button.primary {
         <div id="waterList"></div>
         <button class="share-btn" onclick="shareWater()" style="background: linear-gradient(135deg, #4facfe, #00f2fe);">📤 Поделиться</button>
     </div>
+    <div class="page" id="page-weight">
+        <div class="result-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <div class="result-label">⚖️ Текущий вес</div>
+            <div class="result-value"><span id="currentWeight">—</span> кг</div>
+            <div class="stats">
+                <div class="stat" style="background: rgba(255,255,255,0.25); color: #fff;">
+                    <div class="stat-value" id="startWeight">—</div>
+                    <div class="stat-label" style="color: rgba(255,255,255,0.9);">Начальный</div>
+                </div>
+                <div class="stat" style="background: rgba(255,255,255,0.25); color: #fff;">
+                    <div class="stat-value" id="weightChange">—</div>
+                    <div class="stat-label" style="color: rgba(255,255,255,0.9);">Изменение</div>
+                </div>
+            </div>
+            <div id="bmiBlock" style="margin-top: 12px; font-size: 13px; opacity: 0.9; display: none;">
+                ИМТ: <b id="bmiValue">—</b> · <span id="bmiLabel"></span>
+            </div>
+        </div>
 
+        <h2>📊 График</h2>
+        <div id="weightChart" style="background: var(--bg-soft); border-radius: 12px; padding: 10px; min-height: 200px;"></div>
+
+        <h2>➕ Добавить вес</h2>
+        <div class="row">
+            <input type="number" id="weightInput" placeholder="кг" min="30" max="250" step="0.1">
+            <button class="primary" onclick="addWeight()" style="margin-top:0; flex: 0 0 auto; padding: 12px 24px;">+</button>
+        </div>
+        <p style="font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 8px;">
+            Запись за сегодня будет обновлена, если уже существует
+        </p>
+
+        <h2>📋 История</h2>
+        <div id="weightList"></div>
+    </div>
     <div class="page" id="page-history">
         <h2>📅 История по дням</h2>
         <div id="historyList"></div>
@@ -351,6 +403,7 @@ const PRODUCTS = [
 let profile = JSON.parse(localStorage.getItem('cal_profile')) || null;
 let diary = JSON.parse(localStorage.getItem('cal_diary')) || {};
 let waterLog = JSON.parse(localStorage.getItem('cal_water')) || {};
+let weightLog = JSON.parse(localStorage.getItem('cal_weight')) || [];
 let selectedProduct = null;
 
 function initTheme() {
@@ -374,6 +427,7 @@ document.querySelectorAll('.tab').forEach(tab => {
         document.getElementById('page-' + tab.dataset.page).classList.add('active');
         if (tab.dataset.page === 'diary') renderDiary();
         if (tab.dataset.page === 'water') renderWater();
+        if (tab.dataset.page === 'weight') renderWeight();
         if (tab.dataset.page === 'history') renderHistory();
     });
 });
@@ -593,7 +647,140 @@ function shareWater() {
         navigator.clipboard.writeText(text).then(() => alert('✅ Скопировано!'));
     }
 }
+    // ===== ВЕС =====
+    function addWeight() {
+        const w = parseFloat(document.getElementById('weightInput').value);
+        if (!w || w < 30 || w > 250) { alert('Введите вес от 30 до 250 кг'); return; }
+        const today = new Date().toISOString().split('T')[0];
+        const existing = weightLog.findIndex(e => e.date === today);
+        if (existing >= 0) {
+            weightLog[existing].weight = w;
+        } else {
+            weightLog.push({ date: today, weight: w, time: new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'}) });
+        }
+        weightLog.sort((a, b) => a.date.localeCompare(b.date));
+        localStorage.setItem('cal_weight', JSON.stringify(weightLog));
+        document.getElementById('weightInput').value = '';
+        renderWeight();
+    }
 
+    function removeWeight(date) {
+        weightLog = weightLog.filter(e => e.date !== date);
+        localStorage.setItem('cal_weight', JSON.stringify(weightLog));
+        renderWeight();
+    }
+
+    function renderWeight() {
+        const list = document.getElementById('weightList');
+        const chart = document.getElementById('weightChart');
+
+        if (weightLog.length === 0) {
+            document.getElementById('currentWeight').textContent = '—';
+            document.getElementById('startWeight').textContent = '—';
+            document.getElementById('weightChange').textContent = '—';
+            document.getElementById('bmiBlock').style.display = 'none';
+            chart.innerHTML = '<div class="empty">⚖️ Добавьте первый вес</div>';
+            list.innerHTML = '<div class="empty">История пуста</div>';
+            return;
+        }
+
+        const current = weightLog[weightLog.length - 1].weight;
+        const start = weightLog[0].weight;
+        const change = current - start;
+
+        document.getElementById('currentWeight').textContent = current.toFixed(1);
+        document.getElementById('startWeight').textContent = start.toFixed(1);
+        const changeEl = document.getElementById('weightChange');
+        changeEl.textContent = (change > 0 ? '+' : '') + change.toFixed(1) + ' кг';
+        changeEl.style.color = change < 0 ? '#4ade80' : (change > 0 ? '#f87171' : '#fff');
+
+        // ИМТ
+        if (profile && profile.height) {
+            const heightM = profile.height / 100;
+            const bmi = current / (heightM * heightM);
+            document.getElementById('bmiValue').textContent = bmi.toFixed(1);
+            let label = '';
+            if (bmi < 18.5) label = 'недостаточный';
+            else if (bmi < 25) label = 'норма ✓';
+            else if (bmi < 30) label = 'избыточный';
+            else label = 'ожирение';
+            document.getElementById('bmiLabel').textContent = label;
+            document.getElementById('bmiBlock').style.display = 'block';
+        } else {
+            document.getElementById('bmiBlock').style.display = 'none';
+        }
+
+        // График SVG
+        drawWeightChart(chart);
+
+        // Список (новые сверху)
+        list.innerHTML = weightLog.slice().reverse().map(e => {
+            const d = new Date(e.date);
+            const label = d.toLocaleDateString('ru-RU', {day:'numeric', month:'short'});
+            return '<div class="weight-entry">' +
+                '<div><div class="weight-entry-value">' + e.weight.toFixed(1) + ' кг</div>' +
+                '<div class="weight-entry-date">' + label + ' · ' + e.time + '</div></div>' +
+                '<button class="weight-entry-remove" onclick="removeWeight(\'' + e.date + '\')">✕</button></div>';
+        }).join('');
+    }
+
+    function drawWeightChart(container) {
+        if (weightLog.length < 2) {
+            container.innerHTML = '<div class="empty" style="padding: 40px 0;">Нужно минимум 2 записи для графика</div>';
+            return;
+        }
+        const W = 400, H = 200, padX = 35, padY = 20, padBottom = 25;
+        const weights = weightLog.map(e => e.weight);
+        const minW = Math.min(...weights) - 1;
+        const maxW = Math.max(...weights) + 1;
+        const range = maxW - minW || 1;
+
+        const x = (i) => padX + (i / (weights.length - 1)) * (W - padX - 10);
+        const y = (w) => padY + (1 - (w - minW) / range) * (H - padY - padBottom);
+
+        let pathD = 'M ' + x(0) + ' ' + y(weights[0]);
+        let areaD = 'M ' + x(0) + ' ' + (H - padBottom);
+        for (let i = 0; i < weights.length; i++) {
+            pathD += ' L ' + x(i) + ' ' + y(weights[i]);
+            areaD += ' L ' + x(i) + ' ' + y(weights[i]);
+        }
+        areaD += ' L ' + x(weights.length - 1) + ' ' + (H - padBottom) + ' Z';
+
+        let dots = '';
+        for (let i = 0; i < weights.length; i++) {
+            const isLast = i === weights.length - 1;
+            dots += '<circle cx="' + x(i) + '" cy="' + y(weights[i]) + '" r="' + (isLast ? 5 : 3.5) + '" class="' + (isLast ? 'weight-chart-dot-current' : 'weight-chart-dot') + '"/>';
+        }
+
+        // Подписи оси Y
+        const yLabels = [minW, minW + range/2, maxW].map(v => v.toFixed(0));
+        let yLabelsSvg = '';
+        yLabels.forEach((v, i) => {
+            const yy = padY + (1 - i/2) * (H - padY - padBottom);
+            yLabelsSvg += '<text x="' + (padX - 5) + '" y="' + (yy + 3) + '" class="weight-chart-ylabel">' + v + '</text>';
+            yLabelsSvg += '<line x1="' + padX + '" y1="' + yy + '" x2="' + (W - 10) + '" y2="' + yy + '" stroke="var(--border-color)" stroke-width="0.5" stroke-dasharray="2,3"/>';
+        });
+
+        // Подписи дат (максимум 6)
+        let xLabelsSvg = '';
+        const step = Math.max(1, Math.floor(weights.length / 6));
+        for (let i = 0; i < weights.length; i += step) {
+            const d = new Date(weightLog[i].date);
+            const label = d.toLocaleDateString('ru-RU', {day:'numeric', month:'short'});
+            xLabelsSvg += '<text x="' + x(i) + '" y="' + (H - 5) + '" class="weight-chart-label">' + label + '</text>';
+        }
+
+        const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="weight-chart-svg" preserveAspectRatio="none">' +
+            '<defs><linearGradient id="weightGrad" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="#667eea" stop-opacity="0.5"/>' +
+            '<stop offset="100%" stop-color="#667eea" stop-opacity="0"/>' +
+            '</linearGradient></defs>' +
+            yLabelsSvg + xLabelsSvg +
+            '<path d="' + areaD + '" class="weight-chart-area"/>' +
+            '<path d="' + pathD + '" class="weight-chart-line"/>' +
+            dots + '</svg>';
+        container.innerHTML = svg;
+    }
 function loadProfile() {
     if (!profile) return;
     document.getElementById('gender').value = profile.gender;
@@ -613,6 +800,7 @@ initTheme();
 loadProfile();
 renderDiary();
 renderWater();
+renderWeight();
 </script>
 </body>
 </html>
