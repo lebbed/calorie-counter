@@ -711,11 +711,16 @@ function shareWater() {
     const text = '💧 Мой водный баланс за ' + new Date().toLocaleDateString('ru-RU') + '\n\n' +
         entries.map(e => '• ' + e.ml + ' мл в ' + e.time).join('\n') +
         '\n\n📊 Итого: ' + total + ' мл из ' + norm + ' мл (' + Math.round(total/norm*100) + '%)';
-        if (tg && tg.shareURL) {
-        tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(window.location.href) + '&text=' + encodeURIComponent(text));
-    } else if (navigator.share) {
-        navigator.share({title:'Водный баланс', text}).catch(()=>{});
-    } else {
+            try {
+           try {
+        if (tg && tg.openTelegramLink) {
+            tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(window.location.href) + '&text=' + encodeURIComponent(text));
+        } else if (navigator.share) {
+            navigator.share({title:'Водный баланс', text}).catch(()=>{});
+        } else {
+            navigator.clipboard.writeText(text).then(() => alert('✅ Скопировано!'));
+        }
+    } catch (e) {
         navigator.clipboard.writeText(text).then(() => alert('✅ Скопировано!'));
     }
     // ===== ВЕС =====
@@ -957,21 +962,28 @@ function loadProfile() {
     document.getElementById('macroC').textContent = profile.carbs + 'г';
     document.getElementById('resultBlock').style.display = 'block';
 }
-    // ===== TELEGRAM WEBAPP =====
-    const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) {
-        tg.ready();
-        tg.expand();
-        // Адаптируем цвета под тему Telegram
-        const isDark = tg.colorScheme === 'dark';
-        if (isDark && !document.body.classList.contains('dark-theme')) {
-            document.body.classList.add('dark-theme');
-            document.querySelector('.theme-toggle').textContent = '☀️';
-            localStorage.setItem('cal_theme', 'dark');
+        // ===== TELEGRAM WEBAPP =====
+    let tg = null;
+    try {
+        if (window.Telegram && window.Telegram.WebApp) {
+            tg = window.Telegram.WebApp;
+            tg.ready();
+            tg.expand();
+            const isDark = tg.colorScheme === 'dark';
+            if (isDark && !document.body.classList.contains('dark-theme')) {
+                document.body.classList.add('dark-theme');
+                document.querySelector('.theme-toggle').textContent = '☀️';
+                localStorage.setItem('cal_theme', 'dark');
+            }
+            tg.setHeaderColor(isDark ? '#2d1b3d' : '#f093fb');
+            tg.setBackgroundColor(isDark ? '#1a1a2e' : '#f093fb');
+            console.log('Telegram WebApp инициализирован');
+        } else {
+            console.log('Telegram SDK не найден, работаем в обычном режиме');
         }
-        // Красим хедер Telegram под наш цвет
-        tg.setHeaderColor(isDark ? '#2d1b3d' : '#f093fb');
-        tg.setBackgroundColor(isDark ? '#1a1a2e' : '#f093fb');
+    } catch (e) {
+        console.error('Ошибка инициализации Telegram:', e);
+        tg = null;
     }
 initTheme();
 loadProfile();
