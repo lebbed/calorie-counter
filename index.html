@@ -294,6 +294,10 @@ button.primary {
         </div>
         <h2>📋 Сегодня</h2>
         <div id="waterList"></div>
+                <button id="reminderToggleBtn" onclick="toggleReminders()" style="width:100%;padding:12px;margin-top:10px;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;background:var(--bg-soft);color:var(--text-secondary);">🔕 Напоминания ВЫКЛ</button>
+        <p style="font-size:11px;color:var(--text-muted);text-align:center;margin-top:6px;">
+            Каждые <b>2 часа</b>, не беспокоит с 23:00 до 7:00
+        </p>
         <button class="share-btn" onclick="shareWater()" style="background: linear-gradient(135deg, #4facfe, #00f2fe);">📤 Поделиться</button>
     </div>
     <div class="page" id="page-weight">
@@ -404,6 +408,8 @@ let profile = JSON.parse(localStorage.getItem('cal_profile')) || null;
 let diary = JSON.parse(localStorage.getItem('cal_diary')) || {};
 let waterLog = JSON.parse(localStorage.getItem('cal_water')) || {};
 let weightLog = JSON.parse(localStorage.getItem('cal_weight')) || [];
+let waterReminderTimer = null;
+let reminderSettings = JSON.parse(localStorage.getItem('cal_reminders')) || { enabled: false, interval: 120, nightStart: 23, nightEnd: 7 };
 let selectedProduct = null;
 
 function initTheme() {
@@ -723,7 +729,98 @@ function shareWater() {
                 '<button class="weight-entry-remove" onclick="removeWeight(\'' + e.date + '\')">✕</button></div>';
         }).join('');
     }
+    // ===== НАПОМИНАНИЯ О ВОДЕ =====
+    function requestNotificationPermission() {
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission().then(p => {
+                console.log('Разрешение на уведомления:', p);
+            });
+        }
+    }
 
+    function isNightTime() {
+        const h = new Date().getHours();
+        const { nightStart, nightEnd } = reminderSettings;
+        if (nightStart > nightEnd) {
+            return h >= nightStart || h < nightEnd;
+        }
+        return h >= nightStart && h < nightEnd;
+    }
+
+    function getLastWaterTime() {
+        const today = new Date().toISOString().split('T')[0];
+        const entries = waterLog[today] || [];
+        if (entries.length === 0) return null;
+        const last = entries[entries.length - 1];
+        return new Date(today + 'T' + last.time);
+    }
+
+    function sendWaterReminder() {
+        if (isNightTime()) return;
+        const lastDrink = getLastWaterTime();
+        const now = new Date();
+        if (lastDrink) {
+            const minsSince = (now - lastDrink) / 60000;
+            if (minsSince < reminderSettings.interval * 0.9) return;
+        }
+        const norm = getWaterNorm();
+        const today = new Date().toISOString().split('T')[0];
+        const total = (waterLog[today] || []).reduce((s, e) => s + e.ml, 0);
+        const pct = Math.round(total / norm * 100);
+        const left = Math.max(0, norm - total);
+
+        const title = '💧 Пора попить воды!';
+        const body = `Выпито ${total} мл из ${norm} (${pct}%). Осталось ${left} мл.`;
+
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, {
+                body,
+                icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Crect width=%22512%22 height=%22512%22 rx=%22100%22 fill=%22%234facfe%22/%3E%3Ctext x=%2250%25%22 y=%2260%25%22 font-size=%22300%22 text-anchor=%22middle%22%3E💧%3C/text%3E%3C/svg%3E',
+                badge: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Crect width=%22512%22 height=%22512%22 rx=%22100%22 fill=%22%234facfe%22/%3E%3C/svg%3E',
+                tag: 'water-reminder',
+                requireInteraction: false
+            });
+        }
+        if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+    }
+
+    function startWaterReminders() {
+        stopWaterReminders();
+        if (!reminderSettings.enabled) return;
+        const ms = reminderSettings.interval * 60 * 1000;
+        waterReminderTimer = setInterval(sendWaterReminder, ms);
+        console.log('Напоминания о воде запущены: каждые ' + reminderSettings.interval + ' мин');
+    }
+
+    function stopWaterReminders() {
+        if (waterReminderTimer) {
+            clearInterval(waterReminderTimer);
+            waterReminderTimer = null;
+        }
+    }
+
+    function toggleReminders() {
+        reminderSettings.enabled = !reminderSettings.enabled;
+        localStorage.setItem('cal_reminders', JSON.stringify(reminderSettings));
+        if (reminderSettings.enabled) {
+            requestNotificationPermission();
+            startWaterReminders();
+        } else {
+            stopWaterReminders();
+        }
+        renderReminderToggle();
+    }
+
+    function renderReminderToggle() {
+        const btn = document.getElementById('reminderToggleBtn');
+        if (!btn) return;
+        const on = reminderSettings.enabled;
+        btn.textContent = on ? '🔔 Напоминания ВКЛ' : '🔕 Напоминания ВЫКЛ';
+        btn.style.background = on
+            ? 'linear-gradient(135deg, #43e97b, #38f9d7)'
+            : 'var(--bg-soft)';
+        btn.style.color = on ? '#333' : 'var(--text-secondary)';
+    }
     function drawWeightChart(container) {
         if (weightLog.length < 2) {
             container.innerHTML = '<div class="empty" style="padding: 40px 0;">Нужно минимум 2 записи для графика</div>';
@@ -800,7 +897,17 @@ initTheme();
 loadProfile();
 renderDiary();
 renderWater();
+        renderReminderToggle();
+    if (reminderSettings.enabled) {
+        requestNotificationPermission();
+        startWaterReminders();
+    }
 renderWeight();
+        window.addEventListener('beforeunload', stopWaterReminders);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopWaterReminders();
+        else if (reminderSettings.enabled) startWaterReminders();
+    });
 </script>
 </body>
 </html>
